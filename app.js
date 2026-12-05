@@ -36,6 +36,21 @@
   let activeHint = false;
   let activeSource = false;
   let includeVariants = false;
+  const warmupFamilies = new Set(['T7-N01', 'T7-N02', 'T7-N03', 'T7-N05', 'T7-N06', 'T7-N07']);
+  function conciseWarmups(pool, omitMastered = false) {
+    const mastered = new Set(questions.filter(question => {
+      const attempt = state.attempts[question.id];
+      return attempt?.graded && attempt.lastStatus === 'correct' && !attempt.lastAssisted;
+    }).map(question => question.family));
+    const seen = new Set();
+    return pool.filter(question => {
+      if (!warmupFamilies.has(question.family)) return true;
+      if (omitMastered && mastered.has(question.family) && !needsReview(question.id)) return false;
+      if (seen.has(question.family)) return false;
+      seen.add(question.family);
+      return true;
+    });
+  }
   function distinctFamilies(pool) {
     const selected = new Map();
     for (const question of pool) {
@@ -133,9 +148,10 @@
         const done = pool.filter(question => state.attempts[question.id]?.graded).length;
         const eligible = pool.filter(question => state.level === '全部' || question.level === state.level);
         const entering = distinctFamilies(eligible).length;
+        const progress = window.ExplorationMap.progress(pool, eligible, state.attempts);
         const [mapX, mapY] = positions[module.id - 1];
-        return `<button class="module-card" data-module="${module.id}" style="--accent:${module.color};--map-x:${mapX};--map-y:${mapY};--map-stop:${module.id - 1}">${window.ExplorationMap.landmark(module.id)}<span class="map-stop-name"><b>${String(module.id).padStart(2, '0')}</b>${window.ExplorationMap.names[module.id - 1]}</span><h3>${module.name}</h3><p>${module.subtitle}</p><span class="map-enter">点击查看 ${entering} 题 <span aria-hidden="true">↗</span></span><div class="module-count-note">题库总量 ${pool.length} 题（含同型变式）<br>${state.level === '全部' ? '全部难度' : state.level} ${eligible.length} 题 → ${includeVariants ? '保留变式' : '学习目标去重后'} ${entering} 题</div><span class="map-node-progress">已提交 ${done}/${pool.length} · ${done ? '每一步都算数' : '随时欢迎你来'}</span></button>`;
-      }).join('')}</div></div><div class="map-footer"><strong>✿ 小路只是游览路线，不是学习限制。</strong><span>当前：${state.level === '全部' ? '全部难度' : state.level} · ${includeVariants ? '包含同型变式' : '每类题型只选 1 题'}</span></div></section><section class="map-afterword"><div><strong>不用一天走完整座岛。</strong><p>想让小拟帮你选路？每次最多 50 题，可暂停续做。${questions.length} 题按每题 1–2 分钟估算约需 ${Math.ceil(questions.length / 60)}–${Math.ceil(questions.length / 30)} 小时，另加复盘与休息；一天只是冲刺目标。</p></div><button class="button purple" data-action="${hasSession ? 'resume' : 'sprint'}">${hasSession ? '继续上次远征' : '开启 50 题远征'} ↗</button></section>${statCards()}<div class="bottom-strip"><strong>✳ 题库有 ${questions.length} 题，但理解不以刷题数量衡量。</strong><span>${conceptCount} 道独立概念/应用题 ＋ 63 组计算题型的 392 道数值变式</span></div><p class="bank-note">难度分布：基础 ${questions.filter(q => q.level === '基础').length} · 中级 ${questions.filter(q => q.level === '中级').length} · 困难 ${questions.filter(q => q.level === '困难').length}。点击课件来源可看本地译文摘录；自编题未经独立逐题人工审校，发现疑点可导出反馈。</p></div>`;
+        return `<button class="module-card" data-module="${module.id}" style="--accent:${module.color};--map-x:${mapX};--map-y:${mapY};--map-stop:${module.id - 1}">${window.ExplorationMap.landmark(module.id)}${progress.status === 'empty' ? '' : `<span class="map-progress-flag ${progress.status}" data-map-progress="${progress.status}" aria-label="${progress.status === 'complete' ? '本轮已练完' : '已开始探索'}，已提交${progress.practiced}/${progress.total}个学习目标">${progress.status === 'complete' ? '🚩 本轮已练完' : '⚑ 已探索'} ${progress.practiced}/${progress.total}</span>`}<span class="map-stop-name"><b>${String(module.id).padStart(2, '0')}</b>${window.ExplorationMap.names[module.id - 1]}</span><h3>${module.name}</h3><p>${module.subtitle}</p><span class="map-enter">点击查看 ${entering} 题 <span aria-hidden="true">↗</span></span><div class="module-count-note">题库总量 ${pool.length} 题（含同型变式）<br>${state.level === '全部' ? '全部难度' : state.level} ${eligible.length} 题 → ${includeVariants ? '保留变式' : '学习目标去重后'} ${entering} 题</div><span class="map-node-progress">已提交 ${done}/${pool.length}题 · 目标 ${progress.practiced}/${progress.total}<br>最近独立答对 ${progress.independent} · 待巩固 ${progress.pending}</span></button>`;
+      }).join('')}</div></div><div class="map-footer"><strong>✿ 小路只是游览路线，不是学习限制。</strong><span>当前：${state.level === '全部' ? '全部难度' : state.level} · ${includeVariants ? '包含同型变式' : '每类题型只选 1 题'}</span></div><p class="map-progress-legend">⚑ 已探索：有作答或查看解析的记录；🚩 本轮已练完：当前难度的每个去重目标至少提交过1题（同目标旧变式也算）。答错或辅助练习仍标待巩固，练完不等于掌握；新增目标会自动列入尚未完成部分。旗帜只读取本浏览器真实记录，不新增成绩。</p></section><section class="map-afterword"><div><strong>不用一天走完整座岛。</strong><p>想让小拟帮你选路？每次最多 50 题，可暂停续做。${questions.length} 题按每题 1–2 分钟估算约需 ${Math.ceil(questions.length / 60)}–${Math.ceil(questions.length / 30)} 小时，另加复盘与休息；一天只是冲刺目标。</p></div><button class="button purple" data-action="${hasSession ? 'resume' : 'sprint'}">${hasSession ? '继续上次远征' : '开启 50 题远征'} ↗</button></section>${statCards()}<div class="bottom-strip"><strong>✳ 题库有 ${questions.length} 题，但理解不以刷题数量衡量。</strong><span>${conceptCount} 道独立概念/应用题 ＋ 63 组计算题型的 392 道数值变式</span></div><p class="bank-note">难度分布：基础 ${questions.filter(q => q.level === '基础').length} · 中级 ${questions.filter(q => q.level === '中级').length} · 困难 ${questions.filter(q => q.level === '困难').length}。点击课件来源可看本地译文摘录；自编题未经独立逐题人工审校，发现疑点可导出反馈。</p></div>`;
   }
   function filteredQuestions(deduplicate = true) {
     const pool = questions.filter(question => {
@@ -154,7 +170,9 @@
       if (filters.status === 'done' && !attempt?.graded) return false;
       return `${question.prompt} ${question.tag} ${question.id} ${(question.options || []).join(' ')} ${question.explanation}`.toLowerCase().includes(filters.search.toLowerCase());
     });
-    return deduplicate && view === 'practice' && !includeVariants ? distinctFamilies(pool) : pool;
+    if (!deduplicate || view !== 'practice') return pool;
+    const concise = conciseWarmups(pool, !filters.search && ['all', 'new'].includes(filters.status));
+    return includeVariants ? concise : distinctFamilies(concise);
   }
   function filterBar(count) {
     return `<div class="filter-bar"><label>知识模块<select id="module-filter"><option value="all">全部 9 个模块</option>${bank.modules.map(module => `<option value="${module.id}" ${filters.module === String(module.id) ? 'selected' : ''}>${module.id}. ${module.name}</option>`).join('')}</select></label><label>难度<select id="level-filter">${['基础', '中级', '困难', '全部'].map(level => `<option ${filters.level === level ? 'selected' : ''}>${level}</option>`).join('')}</select></label><label>练习状态<select id="status-filter">${[['all', '全部状态'], ['new', '尚未提交'], ['wrong', '待巩固'], ['done', '已提交']].map(([value, label]) => `<option value="${value}" ${filters.status === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label>搜索<input id="search-filter" type="search" placeholder="搜索知识点或题号" value="${escapeHtml(filters.search)}"></label><div class="filter-actions"><button class="button small" data-action="start-filtered" ${count ? '' : 'disabled'}>练这 ${count} 题 ↗</button><button class="button small secondary" data-action="random-filtered" ${count ? '' : 'disabled'}>抽 10 题</button></div></div>`;
@@ -179,7 +197,7 @@
       const moduleName = filters.module === 'all' ? '全题库' : bank.modules.find(module => module.id === Number(filters.module)).name;
       const goals = new Set(modulePool.map(reviewKey)).size;
       main.querySelector('.filter-bar').insertAdjacentHTML('afterend', `<p class="review-route-note"><b>精简主线：${goals}个学习目标</b>。相同计算题只保留一题，明确重复的概念题也合并；另外${modulePool.length - goals}题保留在专项巩固，不冒充新知识点。返回地图再选章节时会回到精简主线。目标分组是自编复习安排，不是已核实的知识覆盖率。</p>`);
-      main.querySelector('.filter-bar').insertAdjacentHTML('beforebegin', `<section class="practice-count-note" role="status"><b>${escapeHtml(moduleName)}：总量 ${modulePool.length} 题（含变式）</b><p>难度、状态、优先级、来源及搜索筛选后 ${beforeDeduplication} 题 → ${includeVariants ? '不去重' : '同一复习目标只保留1题'}：当前可练 ${pool.length} 题。列表每页最多12题，不是题库总量。</p><button class="button small secondary" data-action="show-all-module">显示${filters.module === 'all' ? '全题库' : '本模块'}全部 ${modulePool.length} 题（全部难度＋含变式）</button><p>此按钮仅清除筛选并显示题目，不清除成绩、错题或收藏。想少刷重复计算，可再切回“精简主线：同一目标只选1题”。</p></section>`);
+      main.querySelector('.filter-bar').insertAdjacentHTML('beforebegin', `<section class="practice-count-note" role="status"><b>${escapeHtml(moduleName)}：总量 ${modulePool.length} 题（含变式）</b><p>难度、状态、优先级、来源及搜索筛选后 ${beforeDeduplication} 题 → ${includeVariants ? '保留变式，简单代入题仍按题型精简' : '同一复习目标只保留1题'}：当前可练 ${pool.length} 题。列表每页最多12题，不是题库总量。</p><button class="button small secondary" data-action="show-all-module">显示${filters.module === 'all' ? '全题库' : '本模块'}全部 ${modulePool.length} 题（全部难度＋含变式，简单代入仍精简）</button><p>此按钮仅清除筛选并显示题目，不清除成绩、错题或收藏。非线性章节的简单代入题每类最多1题，独立答对后不再默认推荐；旧题可搜索题号、从已完成/错题/收藏查看。想少刷重复计算，可再切回“精简主线：同一目标只选1题”。</p></section>`);
     }
     if (view === 'practice') main.querySelector('.filter-bar').insertAdjacentHTML('beforeend', `<label>题目来源<select id="batch-filter"><option value="all">全部题目</option><option value="extra">独立补缺${extraCount}题</option><option value="page-gap">逐页补缺${questions.filter(question => question.page_gap).length}题</option><option value="depth">本轮细分补缺54题</option><option value="coverage">累计复查${questions.filter(question => question.coverage_round).length}题</option></select></label>`);
     if (view === 'practice') main.querySelector('#batch-filter').value = filters.batch || 'all';
@@ -210,6 +228,7 @@
     return output;
   }
   function startSession(pool, label, limit = Infinity, force = false) {
+    if (pool.length > 1 && view !== 'wrong' && view !== 'bookmarks' && label !== '本轮巩固') pool = conciseWarmups(pool);
     if (!pool.length) { notify('当前筛选没有可练习的题目'); return; }
     const old = state.session;
     if (!force && old && old.cursor < old.ids.length) {
@@ -424,22 +443,25 @@
     }).join('')}</tbody></table></div><p class="progress-note">提交数按不同题目计；看答案、跳过不计提交。首次用提示答对也不算首次独立正确。徽章表示练习里程碑，不是知识掌握认证。</p><div class="dialog-actions"><button class="button secondary" data-action="export">↓ 导出JSON备份</button><button class="button secondary" data-action="copy-summary">复制复习摘要</button><button class="button secondary" data-action="import">导入备份</button><button class="text-button" data-action="reset">清空本网站记录</button></div></div><div class="achievement-grid">${achievements.map(([icon, name, description], index) => `<div class="achievement ${earned[index] ? 'earned' : ''}"><span>${icon}</span><h3>${name} ${earned[index] ? '✓' : '· 未解锁'}</h3><p>${description}</p></div>`).join('')}</div>`;
   }
   function navigate(target) {
+    const examTypes = {'exam-boolean': 'boolean', 'exam-written': 'written', 'exam-drawing': 'drawing'};
+    const initialType = examTypes[target] || 'all';
+    if (target === 'lab') target = 'visual';
+    if (examTypes[target]) target = 'exam';
     main.onclick = null;
     window.ExamPractice?.dispose();
-    if (['visual', 'mindmap', 'lab', 'exam'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
+    if (['visual', 'mindmap', 'exam'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
       state.session.source = true;
       activeSource = true;
       save();
     }
     view = target;
     const breadcrumbs = {home: '探索地图', practice: '选择题自由练习', exam: '判断、大题与画图', wrong: '错题补给站', bookmarks: '收藏口袋', progress: '我的战绩', quiz: '探索进行中'};
-    document.querySelector('#breadcrumb').textContent = {visual: '图解公式 · 做题前看', mindmap: '思维导图 · 知识串联', lab: '公式实验室 · 自由可视化'}[view] || breadcrumbs[view] || '学习空间';
+    document.querySelector('#breadcrumb').textContent = {visual: '图解公式 · 做题前看', mindmap: '思维导图 · 知识串联'}[view] || breadcrumbs[view] || '学习空间';
     updateNav();
     if (view === 'home') renderHome();
     else if (view === 'progress') renderProgress();
     else if (view === 'quiz') renderQuiz();
-    else if (view === 'exam') window.ExamPractice.render({main, bank, escapeHtml, storageKey, notify});
-    else if (view === 'lab') window.FormulaLab.render({main, heading, escapeHtml});
+    else if (view === 'exam') window.ExamPractice.render({main, bank, escapeHtml, storageKey, notify, initialType});
     else if (view === 'visual' || view === 'mindmap') window.LearningSpace.render(view, {main, bank, heading, escapeHtml, openModal, navigate, practice: module => {
       includeVariants = false;
       filters = {module: String(module), level: state.level, status: 'all', search: ''};
@@ -609,6 +631,16 @@
     }
   });
   save();
-  navigate('home');
+  function openPracticeLink() {
+    const route = location.hash.slice(1);
+    if (route.startsWith('map-') || route === 'chapter-map') {
+      if (view !== 'mindmap') navigate('mindmap');
+      document.getElementById(route)?.scrollIntoView();
+      return;
+    }
+    navigate(['exam', 'exam-boolean', 'exam-written', 'exam-drawing'].includes(route) ? route : 'home');
+  }
+  window.addEventListener('hashchange', openPracticeLink);
+  openPracticeLink();
   window.SprintApp = {parseNumeric};
 })();

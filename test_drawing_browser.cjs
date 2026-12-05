@@ -12,9 +12,15 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || '/Users/xiaqiansi/.n
     await page.goto(pathToFileURL(path.join(__dirname, 'index.html')).href);
     assert.match(await page.locator('[data-nav="practice"]').innerText(), /选择题自由练习/);
     await page.locator('[data-nav="exam"]').click();
-    assert.equal(await page.locator('[data-exam-select]').count(), 90);
+    assert.equal(await page.locator('[data-exam-select]').count(), 126);
+    for (const [type, total] of [['boolean', 72], ['written', 36], ['drawing', 18], ['all', 126]]) {
+      await page.locator(`[data-exam-category="${type}"]`).click();
+      assert.equal(await page.locator('[data-exam-select]').count(), total);
+      assert.equal(await page.locator('[data-exam-filter="type"]').inputValue(), type);
+      assert.equal(await page.locator(`[data-exam-category="${type}"]`).getAttribute('aria-pressed'), 'true');
+    }
     await page.locator('[data-exam-filter="type"]').selectOption('drawing');
-    assert.equal(await page.locator('[data-exam-select]').count(), 9);
+    assert.equal(await page.locator('[data-exam-select]').count(), 18);
     assert.equal(await page.locator('.drawing-reference').count(), 0);
     const canvas = page.locator('#exam-canvas');
     await canvas.scrollIntoViewIfNeeded();
@@ -54,6 +60,6 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || '/Users/xiaqiansi/.n
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `overflow at ${width}`);
     }
     assert.deepEqual(errors, []);
-    console.log('PASS: renamed navigation; 90 questions; drawing filter; mouse sketch persistence across reload; undo; paper submission; hidden references; honest self-assessment; mobile layout; isolated browser records');
+    console.log('PASS: renamed navigation; 126 questions; drawing filter; mouse sketch persistence across reload; undo; paper submission; hidden references; honest self-assessment; mobile layout; isolated browser records');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

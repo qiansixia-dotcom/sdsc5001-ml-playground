@@ -35,6 +35,10 @@
 .map-enter span{font-size:13px;color:#a292ac}
 .world-map .module-count-note{font-size:10px;color:#7b866c;line-height:1.65;margin:7px 0 0}
 .map-node-progress{display:block;font-size:9px;color:#8f987f;margin-top:3px}
+.map-progress-flag{position:absolute;right:2%;top:6px;display:inline-block;background:#fffaf0;border:1px solid #d7cbb0;border-radius:12px;padding:5px 8px;color:#716e58;font-size:10px;box-shadow:0 3px 8px #59644a12;max-width:90%}
+.map-progress-flag.complete{background:#eaf2df;border-color:#99b482;color:#3d633c}
+.map-progress-flag.started{background:#fff4dc;color:#806334}
+.map-progress-legend{padding:12px 18px;background:#fffdf2;color:#657653;font-size:11px;line-height:1.8;border-top:1px dashed #d1d9bf}
 .map-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 22px;background:#f7f7e8;border-top:1px dashed #ccd7bb;font-size:11px;color:#829074}
 .map-footer strong{font-weight:500;color:#64785c}
 .map-afterword{display:flex;align-items:center;gap:18px;background:#fffaf0;border:1px solid #e5dfc9;border-radius:19px;padding:17px 22px;margin:20px 0}

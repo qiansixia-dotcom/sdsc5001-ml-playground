@@ -20,5 +20,31 @@
     const trees = [[90,118],[357,315],[732,318],[1010,657],[395,686],[72,889],[727,992],[340,1000],[963,1010],[80,410]];
     return `<svg class="map-scenery map-desktop" viewBox="0 0 1100 1120" aria-hidden="true"><defs><g id="map-pine"><path d="M0 17v15" stroke="#a8a080" stroke-width="5" stroke-linecap="round"/><path d="m0-25-22 32h10l-16 19h56L12 7h10Z" fill="#b3cda5" stroke="#98b58e" stroke-width="1.5"/></g><g id="map-flower"><path d="M0 0v8" stroke="#9caf87"/><path d="M0-6C-9-13-13-1-5 1c-8 7 5 14 6 4 7 8 14-4 6-6 8-8-6-13-7-5Z" fill="#f7d5ce"/><circle r="2.5" fill="#d8b97c"/></g></defs><rect width="1100" height="1120" fill="#e4f0ed"/><g fill="none" stroke="#c6e0dc" stroke-width="2" stroke-linecap="round"><path d="M27 256q12 7 25 0m-29 9q12 7 25 0M1016 93q13 6 26 0m-29 9q13 6 26 0M1016 907q13 6 26 0m-29 9q13 6 26 0M36 1042q13 6 26 0"/></g><path d="M180 38C300-3 412 62 547 36S792 5 928 54C1084 109 1087 262 1050 368s41 194 14 330 15 276-126 343-277 13-395 33-294 13-401-63S39 779 68 650 7 433 54 299 50 91 180 38Z" fill="#c8ded1" opacity=".55" transform="translate(0 11)"/><path d="M180 38C300-3 412 62 547 36S792 5 928 54C1084 109 1087 262 1050 368s41 194 14 330 15 276-126 343-277 13-395 33-294 13-401-63S39 779 68 650 7 433 54 299 50 91 180 38Z" fill="#f7edcf" stroke="#fff8e4" stroke-width="18"/><path d="M187 56C343 21 403 91 552 61s259-17 368 25 128 167 102 271 51 199 16 331 13 266-115 324-265 15-384 33-282 5-378-67S66 786 96 654 44 431 81 305 80 103 187 56Z" fill="#e6edce"/><path d="M591 76q-87 134 38 230T644 590q-100 104-15 221t-30 237" fill="none" stroke="#d0e6dd" stroke-width="38"/><path d="M591 76q-87 134 38 230T644 590q-100 104-15 221t-30 237" fill="none" stroke="#e6f2e9" stroke-width="3" stroke-dasharray="18 24"/><path d="${route}" fill="none" stroke="#cbbf9b" stroke-width="29" stroke-linecap="round" opacity=".25"/><path d="${route}" fill="none" stroke="#fffae7" stroke-width="25" stroke-linecap="round"/><path d="${route}" fill="none" stroke="#d8c59c" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round"/>${trees.map(([x,y]) => `<use href="#map-pine" x="${x}" y="${y}"/>`).join('')}${[[307,98],[802,400],[314,710],[985,800],[454,980],[140,690],[820,100]].map(([x,y]) => `<use href="#map-flower" x="${x}" y="${y}"/>`).join('')}<g transform="translate(955 71)" stroke="#a3b6ad" fill="#f9f9e9"><path d="m0-28 8 20 20 8-20 8-8 20-8-20-20-8 20-8Z"/><path d="M0-20V20M-20 0h40"/><text x="-4" y="-36" font-size="12" stroke="none" fill="#81978b">N</text></g><g fill="#fffdf2" opacity=".9"><path d="M360 36c-5-15 17-22 23-10 3-21 31-20 33-1 21-5 31 15 14 20h-65Z"/><path d="M754 1080c-5-15 17-22 23-10 3-21 31-20 33-1 21-5 31 15 14 20h-65Z"/></g><g transform="translate(93 1034)" fill="#b6c4a2"><ellipse cx="0" cy="0" rx="4" ry="6" transform="rotate(-25)"/><ellipse cx="12" cy="-8" rx="3" ry="5"/><ellipse cx="19" cy="3" rx="3" ry="5"/><ellipse cx="7" cy="13" rx="8" ry="7"/></g></svg><svg class="map-scenery map-mobile" viewBox="0 0 390 2470" preserveAspectRatio="none" aria-hidden="true"><rect width="390" height="2470" fill="#e3efeb"/><path d="M55 15Q145-5 245 25T365 210V2290q-5 160-170 150T20 2250V180Q10 45 55 15Z" fill="#e6edce" stroke="#fbf1d7" stroke-width="13"/><path d="M281 40q-80 130 4 230t-5 270 5 270-5 270 5 270-5 270 5 270-5 270 5 270" fill="none" stroke="#cce2d7" stroke-width="23"/><path d="M125 155C360 155 300 410 230 410S30 665 125 665s220 255 105 255S30 1175 125 1175s220 255 105 255S30 1685 125 1685s220 255 105 255S30 2195 125 2195" fill="none" stroke="#fff8e2" stroke-width="21"/><path d="M125 155C360 155 300 410 230 410S30 665 125 665s220 255 105 255S30 1175 125 1175s220 255 105 255S30 1685 125 1685s220 255 105 255S30 2195 125 2195" fill="none" stroke="#d6c29a" stroke-width="2" stroke-dasharray="3 10" stroke-linecap="round"/>${[310,820,1330,1840,2350].map(y => `<g transform="translate(52 ${y})"><path d="M0 5v15" stroke="#b8a27b" stroke-width="4"/><path d="m0-28-17 25h9l-13 18h42L8-3h9Z" fill="#adc49b"/></g>`).join('')}</svg>`;
   }
-  window.ExplorationMap = {landmark, scene, names};
+  function progress(pool, eligible, attempts) {
+    const key = question => question.review_key || question.family;
+    const targets = new Set(eligible.map(key));
+    const groups = new Map([...targets].map(target => [target, []]));
+    pool.forEach(question => {
+      const attempt = attempts[question.id];
+      if (groups.has(key(question)) && attempt && (attempt.graded > 0 || attempt.lastStatus === 'revealed')) {
+        groups.get(key(question)).push(attempt);
+      }
+    });
+    let practiced = 0;
+    let independent = 0;
+    let pending = 0;
+    let touched = 0;
+    groups.forEach(records => {
+      if (!records.length) return;
+      touched += 1;
+      if (records.some(attempt => attempt.graded > 0)) practiced += 1;
+      const latest = [...records].sort((first, second) => String(second.updated || '').localeCompare(String(first.updated || '')))[0];
+      if (latest.lastStatus === 'correct' && !latest.lastAssisted) independent += 1;
+      else pending += 1;
+    });
+    const total = targets.size;
+    return {total, practiced, independent, pending, touched,
+      status: total > 0 && practiced === total ? 'complete' : touched > 0 ? 'started' : 'empty'};
+  }
+  window.ExplorationMap = {landmark, scene, names, progress};
 })();

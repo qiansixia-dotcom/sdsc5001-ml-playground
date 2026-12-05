@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+global.window = {};
+require('./precision-recall.js');
+const {calculate, validCounts, presets} = window.PrecisionRecall;
+assert.deepEqual(calculate(presets.simple, 'precision'), {numerator: 15, denominator: 25, ratio: .6, total: 100});
+assert.equal(calculate(presets.simple, 'recall').ratio, .75);
+assert.equal(calculate(presets.simple, 'negative').denominator, 75);
+assert.equal(calculate(presets.previous, 'recall').ratio, .9);
+assert.equal(calculate(presets.previous, 'precision').ratio, 90 / 585);
+assert.equal(calculate(presets.previous, 'negative').ratio, 10 / 9415);
+assert.equal(calculate(presets.slides, 'precision').ratio, 81 / 104);
+assert.equal(calculate(presets.slides, 'recall').ratio, 81 / 333);
+assert.equal(calculate({TP: 0, FN: 10, FP: 0, TN: 90}, 'precision').ratio, null);
+assert.equal(calculate({TP: 0, FN: 0, FP: 5, TN: 95}, 'recall').ratio, null);
+assert.equal(calculate({TP: 0, FN: 0, FP: 0, TN: 0}, 'negative').ratio, null);
+for (const value of [-1, NaN, Infinity, .5, 1000001]) assert.equal(validCounts({...presets.simple, TP: value}), false);
+assert.throws(() => calculate({...presets.simple, FP: -1}, 'precision'));
+assert.throws(() => calculate(presets.simple, 'typo'));
+assert.equal(calculate({...presets.simple, FP: 20, TN: 60}, 'recall').ratio, .75);
+assert.ok(calculate({...presets.simple, FP: 20, TN: 60}, 'precision').ratio < .6);
+require('./mindmap-data.js');
+require('./chapter-map.js');
+const bankText = require('node:fs').readFileSync(require('node:path').join(__dirname, 'bank.js'), 'utf8');
+const bank = JSON.parse(bankText.replace(/^window\.SPRINT_BANK = /, '').trim().replace(/;$/, ''));
+const modules = window.ChapterMap.enrich(bank);
+assert.equal(modules.flatMap(module => module.groups.flatMap(group => group.nodes)).length, 146);
+for (const module of modules) {
+  const units = module.groups.flatMap(group => group.nodes);
+  const layout = window.ChapterMap.treeLayout(module.groups, units);
+  assert.equal(layout.branches.length, module.groups.length);
+  const nodes = layout.branches.flatMap(branch => branch.leaves);
+  assert.equal(nodes.length, units.length);
+  assert.ok(nodes.every(node => node.top >= 0 && node.top + node.height < layout.height));
+  assert.ok(nodes.every(node => node.lines.join('') === node.unit.formula));
+  assert.ok(nodes.every(node => node.unit.pages.every(page => bank.sources[module.id][page])));
+  assert.equal(new Set(nodes.map(node => node.top)).size, nodes.length);
+}
+console.log('Precision/recall: condition groups, zero denominators, slide example and nine chapter tree layouts passed');

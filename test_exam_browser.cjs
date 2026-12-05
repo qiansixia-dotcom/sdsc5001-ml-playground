@@ -16,7 +16,7 @@ async function run() {
     const key = `${keys.original}-exam-v1`;
     const original = await page.evaluate(key => localStorage.getItem(key), keys.original);
     await page.locator('[data-nav="exam"]').click();
-    assert.equal(await page.locator('[data-exam-select]').count(), 90);
+    assert.equal(await page.locator('[data-exam-select]').count(), 126);
     assert.equal(await page.locator('.exam-feedback').count(), 0);
     assert.equal(await page.locator('#exam-workspace').innerText().then(text => text.includes('参考答案')), false);
     for (const module of Array.from({length: 9}, (_, index) => index + 1)) {
@@ -26,7 +26,7 @@ async function run() {
         assert.equal(await page.locator('[data-exam-select]').count(), await page.evaluate(({module, level}) => window.EXAM_BANK.questions.filter(question => question.module === module && question.level === level).length, {module, level}));
         for (const type of ['boolean', 'written']) {
           await page.locator('[data-exam-filter="type"]').selectOption(type);
-          assert.equal(await page.locator('[data-exam-select]').count(), type === 'boolean' ? 2 : 1);
+          assert.equal(await page.locator('[data-exam-select]').count(), await page.evaluate(({module, level, type}) => window.EXAM_BANK.questions.filter(question => question.module === module && question.level === level && question.type === type).length, {module, level, type}));
         }
         await page.locator('[data-exam-filter="type"]').selectOption('all');
       }
@@ -76,7 +76,7 @@ async function run() {
     const download = await downloadPromise;
     assert.match(download.suggestedFilename(), /判断大题/);
     await page.locator('[data-exam-reset]').click();
-    assert.match(await page.locator('.exam-totals').innerText(), /判断 0\/54/);
+    assert.match(await page.locator('.exam-totals').innerText(), /判断 0\/72/);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), keys.original), original);
     const chooserPromise = page.waitForEvent('filechooser');
     await page.locator('[data-exam-import]').click();
@@ -168,7 +168,7 @@ async function run() {
     const clean = await fresh.newPage();
     await clean.goto(pathToFileURL(path.join(process.env.EXAM_SITE_ROOT || __dirname, 'index.html')).href);
     await clean.locator('[data-nav="exam"]').click();
-    assert.match(await clean.locator('.exam-totals').innerText(), /判断 0\/54/);
+    assert.match(await clean.locator('.exam-totals').innerText(), /判断 0\/72/);
     await fresh.close();
     console.log('PASS: offline; 9×3×2 type filters; no premature answers; judgment without mandatory rationale; detailed feedback; source assistance; essay drafts/reload; honest rubric self-grading; backup round-trip; reset isolation; 320–1440px layout; fresh browser zero records');
   } finally { await browser.close(); }
