@@ -1,0 +1,14 @@
+.DS_Store
+._*
+__MACOSX/
+node_modules/
+artifacts/
+*.zip
+*.log
+.env
+.env.*
+*backup*.json
+*record*.json
+*history*.json
+*学习记录*.json
+*备份*.json

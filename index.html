@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <title>机器学习游乐场 · SDSC5001 · 朋友版</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="exploration-map.css">
+  <link rel="stylesheet" href="chapter-map.css">
+  <link rel="stylesheet" href="hands-on.css">
+  <link rel="stylesheet" href="precision-recall.css">
+  <script defer src="bank.js"></script>
+  <script defer src="reader-audit.js"></script>
+  <script defer src="page-review.js"></script>
+  <script defer src="formula-lab.js"></script>
+  <script defer src="mindmap-data.js"></script>
+  <script defer src="chapter-map.js"></script>
+  <script defer src="mindmap.js"></script>
+  <script defer src="hands-on.js"></script>
+  <script defer src="precision-recall.js"></script>
+  <script defer src="learning.js"></script>
+  <script defer src="exploration-map.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="mascot.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <aside class="sidebar">
+    <a class="brand" href="#home" aria-label="机器学习游乐场首页"><span class="brand-mark">∑<i></i></span><span>机器学习游乐场<small>MACHINE LEARNING PLAYGROUND</small></span></a>
+    <div class="course-pill"><span class="live-dot"></span>SDSC 5001 <span>学习空间</span></div>
+    <div class="nav-caption">你的探索路线</div>
+    <nav aria-label="主要导航">
+      <button class="nav-item active" data-nav="home"><span>▦</span>探索地图</button>
+      <button class="nav-item" data-nav="practice"><span>▷</span>自由练习</button>
+      <button class="nav-item" data-nav="visual"><span>◉</span>图解公式</button>
+      <button class="nav-item" data-nav="lab"><span>ƒ</span>公式实验室</button>
+      <button class="nav-item" data-nav="mindmap"><span>⌘</span>思维导图</button>
+      <button class="nav-item" data-nav="wrong"><span>↺</span>错题补给站<b id="wrong-count">0</b></button>
+      <button class="nav-item" data-nav="bookmarks"><span>☆</span>收藏口袋<b id="bookmark-count">0</b></button>
+      <button class="nav-item" data-nav="progress"><span>▥</span>我的战绩</button>
+    </nav>
+    <div class="sidebar-note"><span class="note-star">✳</span><strong>不怕答错，只怕跳过思考。</strong><p>每道题都有提示、分步解析<br>和可追溯的课件页码。</p></div>
+    <div class="sidebar-bottom"><button class="text-button" id="about-button">ⓘ 关于这份题库</button><span>本地保存 · 无需登录</span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span class="breadcrumb">学习空间 <span>/</span> <b id="breadcrumb">探索地图</b></span><div class="top-tools"><span id="save-status"><span class="live-dot"></span>进度存于本浏览器</span><span class="avatar">学</span></div></header>
+    <main id="main" tabindex="-1"></main>
+    <footer>按自己的节奏，向理解再走一步。<span>课件自编练习 · 非官方真题</span></footer>
+  </div>
+  <dialog id="modal"><div id="modal-content"></div><button class="button secondary modal-close" id="close-modal">关闭</button></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
