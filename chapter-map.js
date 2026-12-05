@@ -2,101 +2,96 @@
   'use strict';
   let selectedModule = 1;
   let selectedUnit = '';
+  let selectedChild = '';
   let expanded = true;
+  let viewMode = 'tree';
+  let selectedGroup = '';
   function enrich(bank) {
-    return window.COURSE_MAP.modules.map(module => {
-      const groups = module.groups.map(group => ({...group, nodes: group.nodes.map(node => ({...node, module: module.id}))}));
-      for (const unit of bank.curriculum || []) {
-        if (unit.module !== module.id) continue;
-        let group = groups.find(group => group.title === unit.group);
-        if (!group) {
-          group = {title: unit.group, purpose: '把公式、适用条件和实际操作分开掌握。', nodes: []};
-          groups.push(group);
-        }
-        group.nodes.push(unit);
-      }
-      return {...module, groups};
-    });
+    return window.COURSE_MAP.modules.map(module => ({...module, groups: module.groups.map(group => ({...group, nodes: group.nodes.map(node => ({...node, module: module.id, children: window.KNOWLEDGE_DETAILS[node.id] || []}))})), cases: (bank.curriculum || []).filter(unit => unit.module === module.id)}));
   }
-  function wrapFormula(formula, maximum = 44) {
+  function wrapText(value, limit) {
     const lines = [];
     let line = '';
     let width = 0;
-    for (const character of Array.from(formula)) {
+    for (const character of value) {
       const size = /[\u2e80-\u9fff\uff00-\uffef]/u.test(character) ? 2 : 1;
-      if (character === '\n' || width + size > maximum) {
-        lines.push(line);
-        line = '';
-        width = 0;
-      }
+      if (width + size > limit || character === '\n') { lines.push(line); line = ''; width = 0; }
       if (character !== '\n') { line += character; width += size; }
     }
-    if (line || !lines.length) lines.push(line);
+    if (line) lines.push(line);
     return lines;
   }
-  function treeLayout(groups, candidates, showLeaves = true) {
-    let cursor = 48;
-    const branches = groups.map(group => {
-      const nodes = group.nodes.filter(unit => candidates.includes(unit));
-      if (!nodes.length) return null;
+  function visualTree(module, candidates, groupTitle, esc, filename, courseTitle) {
+    const groups = module.groups.filter(group => group.nodes.some(node => candidates.includes(node)));
+    const active = groups.find(group => group.title === groupTitle) || groups[0];
+    if (!active) return '<p class="chapter-empty">没有匹配知识点，请调整关键词。</p>';
+    const units = active.nodes.filter(node => candidates.includes(node));
+    let cursor = 58;
+    const layout = units.map(unit => {
       const start = cursor;
-      const leaves = nodes.map(unit => {
-        const lines = wrapFormula(unit.formula);
-        const height = 44 + lines.length * 18 + Math.ceil(unit.pages.length / 6) * 23;
-        const leaf = {unit, top: cursor, height, center: cursor + height / 2, lines};
-        if (showLeaves) cursor += height + 12;
-        return leaf;
+      const children = unit.children.map(child => {
+        const formulaLines = wrapText(child.formula, 42);
+        const plainLines = wrapText(child.plain, 34);
+        const height = Math.max(108, 42 + formulaLines.length * 18 + Math.ceil(child.pages.length / 5) * 23, 40 + wrapText(child.title, 32).length * 18 + plainLines.length * 18);
+        const result = {child, formulaLines, plainLines, top: cursor, height, center: cursor + height / 2};
+        cursor += height + 16;
+        return result;
       });
-      const height = showLeaves ? cursor - start - 12 : 52;
-      const center = start + height / 2;
-      if (!showLeaves) cursor += height;
-      cursor += 16;
-      return {title: group.title, nodes, leaves, center};
-    }).filter(Boolean);
-    return {branches, width: 1280, height: Math.max(300, cursor + 20), rootCenter: branches.length ? Math.min(230, (branches[0].center + branches.at(-1).center) / 2) : 150};
-  }
-  function treeSvg(module, candidates, activeId, showLeaves, title, esc, filename) {
-    const layout = treeLayout(module.groups, candidates, showLeaves);
-    const textLines = (value, limit) => {
-      const characters = Array.from(value.replace(/^[①②③④⑤⑥⑦⑧⑨]\s*/, ''));
-      return [characters.slice(0, limit).join(''), characters.slice(limit, limit * 2).join('') + (characters.length > limit * 2 ? '…' : '')].filter(Boolean);
-    };
-    const text = (value, horizontal, vertical, limit, className) => `<text x="${horizontal}" y="${vertical}" class="${className}">${textLines(value, limit).map((line, index) => `<tspan x="${horizontal}" dy="${index ? 17 : 0}">${esc(line)}</tspan>`).join('')}</text>`;
-    let edges = '';
-    let nodes = '';
-    layout.branches.forEach((branch, index) => {
-      const active = branch.nodes.some(unit => unit.id === activeId);
-      const branchCharacters = Array.from(branch.title.replace(/^[①②③④⑤⑥⑦⑧⑨]\s*/, ''));
-      const branchLabel = branchCharacters.slice(0, 13).join('') + (branchCharacters.length > 13 ? '…' : '');
-      const color = ['#9caf84', '#b49dc7', '#d0b282', '#8db5aa'][index % 4];
-      edges += `<path d="M184 ${layout.rootCenter} C206 ${layout.rootCenter},206 ${branch.center},228 ${branch.center}" stroke="${color}"/>`;
-      if (showLeaves) branch.leaves.forEach(({unit, top, height, center, lines}) => {
-        edges += `<path d="M446 ${branch.center} C468 ${branch.center},468 ${center},490 ${center}" stroke="${color}"/><path class="chapter-formula-edge" d="M792 ${center} L838 ${center}" stroke="${color}"/>`;
-        const selected = unit.id === activeId;
-        nodes += `<g class="chapter-leaf ${selected ? 'selected' : ''}" data-chapter-unit="${unit.id}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${esc(unit.title)}，第${unit.pages.join('、')}张"><title>${esc(unit.title)} · 第${unit.pages.join('、')}张</title><rect x="490" y="${center - 29}" width="302" height="58" rx="11" fill="${selected ? '#eee4f7' : '#fffefa'}" stroke="${selected ? '#9d7bb8' : color}"/>${text(unit.title, 505, center - 8, 21, 'tree-leaf-label')}<text x="505" y="${center + 23}" class="tree-page-label">知识点 · 右侧直接看公式与原页 →</text></g>`;
-        const sourceTop = top + 45 + lines.length * 18;
-        const pageButtons = unit.pages.map((page, pageIndex) => {
-          const horizontal = 852 + pageIndex % 6 * 63;
-          const vertical = sourceTop + Math.floor(pageIndex / 6) * 23;
-          return `<g class="chapter-formula-source" data-learn-source="${module.id}:${page}" tabindex="0" role="button" aria-label="打开${esc(filename)}第${page}张原页（含封面）"><title>${esc(filename)} · 第${page}张</title><rect x="${horizontal}" y="${vertical - 13}" width="57" height="19" rx="6" fill="#f4f0e5" stroke="#ded7bd"/><text x="${horizontal + 7}" y="${vertical}" class="tree-source-label">第${page}张 ↗</text></g>`;
-        }).join('');
-        nodes += `<g class="chapter-formula" data-formula-unit="${unit.id}" role="group" aria-label="${esc(unit.title)}的公式或规则及课件依据"><rect x="838" y="${top}" width="414" height="${height}" rx="12" fill="#fff9ed" stroke="${color}"/><text x="852" y="${top + 18}" class="tree-formula-kicker">04 公式 / 判定规则 · Topic ${module.id}</text><text x="852" y="${top + 39}" class="tree-formula-label">${lines.map((line, lineIndex) => `<tspan x="852" dy="${lineIndex ? 18 : 0}">${esc(line)}</tspan>`).join('')}</text>${pageButtons}</g>`;
-      });
-      nodes += `<g class="chapter-branch ${active ? 'active' : ''}" data-chapter-unit="${branch.nodes[0].id}" role="button" tabindex="0" aria-label="${esc(branch.title)}，${branch.nodes.length}个节点"><title>${esc(branch.title)}</title><rect x="228" y="${branch.center - 24}" width="218" height="48" rx="12" fill="${active ? '#e9e0f0' : '#eff3e4'}" stroke="${color}"/>${text(branchLabel, 244, branch.center - 5, 14, 'tree-branch-label')}<text x="244" y="${branch.center + 15}" class="tree-group-count">${branch.nodes.length} 个细分知识点</text></g>`;
+      cursor += 14;
+      return {unit, children, center: (start + cursor - 30) / 2};
     });
-    return `<div class="chapter-tree-legend"><span><b>01章节 → 02主题分支 → 03具体知识点 → 04公式/规则＋原页</b></span><span>紫色 = 当前选中 · 页码按钮可打开原页</span></div><p class="chapter-file-label">原课件：<b>${esc(filename)}</b><br>第几张按PPT实际顺序，包含封面；公式为教学整理写法，所列原页提供定义或方法依据，不保证逐字同形。</p><div class="chapter-tree-scroll" tabindex="0" aria-label="四级章节树图，可左右滚动查看公式与原页"><svg class="chapter-decision-svg" viewBox="0 0 ${layout.width} ${layout.height}" role="group" aria-label="Topic${module.id}完整四级知识与公式树图"><g class="tree-level-headings"><text x="30" y="22">01 章节</text><text x="244" y="22">02 方法 / 主题分支</text><text x="505" y="22">03 具体知识点</text><text x="852" y="22">04 公式 / 判定规则 / 对应原页</text></g><g class="chapter-tree-edges" fill="none" stroke-width="2">${edges}</g><g class="chapter-root"><rect x="16" y="${layout.rootCenter - 50}" width="168" height="100" rx="18" fill="#e1e8cf" stroke="#a9bb8c"/>${text('T' + module.id + ' · ' + title, 31, layout.rootCenter - 15, 10, 'tree-root-label')}<text x="31" y="${layout.rootCenter + 36}" class="tree-group-count">${layout.branches.length} 分支 · ${candidates.length} 知识点</text></g>${nodes}</svg></div><p class="learning-note">可左右滑动看第四级，不把公式缩成小字。连线表示知识归属，不表示分类算法的“是/否”判断。</p>`;
+    const height = Math.max(390, cursor + 15);
+    const groupPositions = groups.map((group, index) => ({group, center: 95 + index * 92}));
+    const activeCenter = groupPositions.find(item => item.group === active).center;
+    const rootCenter = 95 + (groups.length - 1) * 46;
+    const text = (lines, horizontal, vertical, className, spacing = 18) => `<text x="${horizontal}" y="${vertical}" class="${className}">${lines.map((line, index) => `<tspan x="${horizontal}" dy="${index ? spacing : 0}">${esc(line)}</tspan>`).join('')}</text>`;
+    let paths = groupPositions.map(({center}) => `<path d="M164 ${rootCenter} C185 ${rootCenter},109 ${center},118 ${center}"/>`).join('');
+    let nodes = groupPositions.map(({group, center}, index) => `<g class="chapter-visual-group ${group === active ? 'active' : ''}" data-chapter-group="${esc(group.title)}" role="button" tabindex="0" aria-label="展开大类：${esc(group.title)}" aria-pressed="${group === active}"><rect x="118" y="${center - 35}" width="140" height="70" rx="12"/>${text(wrapText(group.title.replace(/^[①②③④⑤⑥⑦⑧⑨]\s*/, ''), 17), 131, center - 9, 'visual-topic-label')}<text x="131" y="${center + 24}" class="visual-note">${group === active ? '当前展开' : '点击展开这一类'} · ${group.nodes.length}专题</text></g>`).join('');
+    for (const {unit, children, center} of layout) {
+      paths += `<path d="M398 ${activeCenter} C420 ${activeCenter},267 ${center},276 ${center}"/>`;
+      nodes += `<g class="chapter-visual-concept" data-chapter-unit="${unit.id}" role="button" tabindex="0" aria-label="${esc(unit.title)}"><rect x="276" y="${center - 39}" width="160" height="78" rx="12"/>${text(wrapText(unit.title, 19), 289, center - 13, 'visual-concept-label')}<text x="289" y="${center + 29}" class="visual-note">继续细分为 ${children.length} 个小知识点 →</text></g>`;
+      for (const {child, top, height: boxHeight, center: childCenter, formulaLines, plainLines} of children) {
+        paths += `<path d="M645 ${center} C666 ${center},445 ${childCenter},454 ${childCenter}"/><path d="M982 ${childCenter} L1024 ${childCenter}"/>`;
+        const nameLines = wrapText(child.title, 32);
+        nodes += `<g class="chapter-visual-child" data-chapter-child="${child.id}" data-parent-unit="${unit.id}" role="button" tabindex="0" aria-label="子知识点：${esc(child.title)}"><rect x="454" y="${top}" width="250" height="${boxHeight}" rx="11"/>${text(nameLines, 467, top + 23, 'visual-child-label')}${text(plainLines, 467, top + 26 + nameLines.length * 18, 'visual-plain-label')}</g>`;
+        const sourceTop = top + 34 + formulaLines.length * 18;
+        const sources = child.pages.map((page, index) => {
+          const horizontal = 736 + index % 5 * 65;
+          const vertical = sourceTop + Math.floor(index / 5) * 23;
+          return `<g class="chapter-visual-source" data-learn-source="${module.id}:${page}" role="button" tabindex="0" aria-label="${esc(filename)} 第${page}张"><rect x="${horizontal}" y="${vertical - 13}" width="59" height="19" rx="5"/><text x="${horizontal + 6}" y="${vertical}" class="visual-page-label">第${page}张 ↗</text></g>`;
+        }).join('');
+        nodes += `<g class="chapter-visual-formula"><rect x="722" y="${top}" width="345" height="${boxHeight}" rx="11"/>${text(formulaLines, 736, top + 24, 'visual-formula-label')}${sources}</g>`;
+      }
+    }
+    return `<section class="chapter-visual-panel"><div class="chapter-visual-legend"><b>本章 → 大类 → 知识专题 → 小知识点（含解释） → 对应公式 / 规则</b><span>点击左侧大类切换分支；公式与小知识点并列，不需要逐个点开。</span></div><div class="chapter-visual-categories" role="group" aria-label="展开哪一大类">${groups.map(group => `<button data-chapter-group="${esc(group.title)}" aria-pressed="${group === active}">${esc(group.title)}</button>`).join('')}</div><p class="learning-note">图形按原字号显示，不用缩放。屏幕较窄时左右滑动查看后续层级；也可切换“详细提纲”按竖向阅读。</p><div class="chapter-visual-scroll" tabindex="0" aria-label="五列连线知识树，可横向滚动"><svg class="chapter-visual-svg" viewBox="0 0 1080 ${height}" role="group" aria-label="Topic ${module.id}的五级连线知识树"><g class="visual-column-headings"><text x="23" y="23">01 本章</text><text x="131" y="23">02 大类</text><text x="289" y="23">03 知识专题</text><text x="467" y="23">04 小知识点 + 含义 / 条件</text><text x="736" y="23">05 对应公式 / 规则 + PPT页码</text></g><g class="chapter-visual-edges">${paths}</g><g class="chapter-visual-root"><rect x="10" y="${rootCenter - 45}" width="90" height="90" rx="10"/>${text(wrapText(`T${module.id} ${courseTitle}`, 10), 27, rootCenter - 16, 'visual-root-label')}<text x="27" y="${rootCenter + 33}" class="visual-note">${groups.length} 个大类分支</text></g>${nodes}</svg></div></section>`;
   }
   function render(host, {bank, escapeHtml: esc, source}) {
     const modules = enrich(bank);
     let query = '';
-    const draw = () => {
+    function activeMarkup(module) {
+      const parent = module.groups.flatMap(group => group.nodes).find(unit => unit.id === selectedUnit);
+      if (!parent) return '<p>没有匹配概念，请调整关键词。</p>';
+      const child = parent.children.find(item => item.id === selectedChild);
+      if (!child) return `<div class="chapter-detail-kicker">概念说明 · 先拆细，再看公式</div><h3>${esc(parent.title)}</h3><p>${esc(parent.plain)}</p><ol class="chapter-detail-children">${parent.children.map(item => `<li><button class="text-button" data-chapter-child="${item.id}" data-parent-unit="${parent.id}">${esc(item.title)} →</button><p>${esc(item.plain)}</p></li>`).join('')}</ol><p class="concept-boundary"><b>别混淆：</b>${esc(parent.caution)}</p>`;
+      return `<div class="chapter-detail-kicker">${esc(parent.title)} → 子知识点</div><h3>${esc(child.title)}</h3><p>${esc(child.plain)}</p><p class="concept-boundary"><b>所属概念的边界：</b>${esc(parent.caution)}</p><details class="chapter-rule"><summary>理解之后：查看公式 / 判定规则与原页</summary><div class="formula">${esc(child.formula)}</div>${child.pages.map(page => source(module.id, page)).join('')}</details>`;
+    }
+    function draw() {
       const module = modules.find(item => item.id === selectedModule);
-      const units = module.groups.flatMap(group => group.nodes);
-      const candidates = units.filter(unit => `${unit.title} ${unit.plain} ${unit.formula}`.toLowerCase().includes(query.toLowerCase()));
-      if (!candidates.some(unit => unit.id === selectedUnit)) selectedUnit = candidates[0]?.id || '';
-      const active = units.find(unit => unit.id === selectedUnit);
-      host.innerHTML = `<div class="chapter-map-heading"><div><span class="section-eyebrow">CHAPTER EXPLORER</span><h2>像看一棵树，读懂整章</h2><p>四级直接连线：章节 → 方法分支 → 具体知识点 → 公式 / 判定规则。公式直接显示，对应原PPT页码可点击。</p></div><span class="chapter-count">9 / 9 份原课件已入目录</span></div><div class="chapter-tabs" role="group" aria-label="选择章节知识图">${modules.map(item => `<button data-chapter-module="${item.id}" aria-pressed="${item.id === selectedModule}" class="${item.id === selectedModule ? 'active' : ''}">${item.id}. ${esc(bank.modules[item.id - 1].name)}</button>`).join('')}</div><div class="chapter-controls"><label>查找本章概念<input id="chapter-search" type="search" placeholder="例如：标准误、惩罚、交叉熵" value="${esc(query)}"></label><button class="button secondary small" data-chapter-expand>${expanded ? '收起知识点，只看主干' : '展开整章知识树'}</button><label>逐页定位原课件<select id="chapter-page-select"><option value="">本章全部 ${bank.decks[selectedModule].slide_count} 张原页</option>${Object.entries(bank.sources[selectedModule]).map(([page, slide]) => `<option value="${page}">第 ${page} 张 · ${esc(slide.title.slice(0, 45))}</option>`).join('')}</select></label></div><div class="chapter-map-layout"><div class="chapter-tree" aria-label="章内知识关系">${treeSvg(module, candidates, selectedUnit, expanded, bank.modules[selectedModule - 1].name, esc, bank.decks[selectedModule].filename)}${!candidates.length ? '<p class="chapter-empty">没有匹配节点，试试另一关键词；这不表示原PPT没有该内容。</p>' : ''}</div><aside class="chapter-detail" aria-live="polite">${active ? `<div class="chapter-detail-kicker">点开的概念 · T${selectedModule}</div><h3>${esc(active.title)}</h3><div class="chapter-detail-chain"><article><b>01 定义与用途</b><p>${esc(active.plain)}</p></article><article><b>02 公式 / 操作规则</b><div class="formula">${esc(active.formula)}</div></article><article><b>03 条件与易错边界</b><p>${esc(active.caution)}</p></article></div><div class="chapter-detail-source"><b>回到原课件核对</b>${active.pages.map(page => source(selectedModule, page)).join('')}</div>${active.question_ids ? `<p class="learning-note">下面是针对本节点新编的应用题，不是官方原题。</p>${active.question_ids.map(id => `<button class="button small" data-question="${id}">独立练习 ${esc(id)} ↗</button>`).join('')}` : '<p class="learning-note">旧节点的同页题不一定逐项考查本概念，请以具体题目内容为准。</p>'}` : '<p>点击左侧概念，展开定义、公式和条件。</p>'}</aside></div><div id="chapter-page-preview"></div><p class="learning-note">本图包含九讲的原页入口和细分学习节点；页目录完整不等于每页的图形、证明、例题都已逐点审完。新增细分题 ${bank.curriculum.length} 道均标明来源，原图与教学示例分开。</p>`;
+      const all = module.groups.flatMap(group => group.nodes);
+      const matches = unit => `${unit.title} ${unit.plain} ${unit.caution} ${unit.children.map(child => `${child.title} ${child.plain} ${child.formula}`).join(' ')}`.toLowerCase().includes(query.toLowerCase());
+      const candidates = all.filter(matches);
+      const groups = module.groups.filter(group => group.nodes.some(node => candidates.includes(node)));
+      if (!groups.some(group => group.title === selectedGroup)) selectedGroup = groups[0]?.title || '';
+      const visibleUnits = viewMode === 'tree' ? (groups.find(group => group.title === selectedGroup)?.nodes || []).filter(node => candidates.includes(node)) : candidates;
+      if (!visibleUnits.some(unit => unit.id === selectedUnit)) { selectedUnit = visibleUnits[0]?.id || ''; selectedChild = ''; }
+      const detailCount = all.reduce((total, unit) => total + unit.children.length, 0);
+      host.innerHTML = `<div class="chapter-map-heading"><div><span class="section-eyebrow">KNOWLEDGE BEFORE FORMULAS</span><h2>像决策树一样，逐层拆知识</h2><p>五列连线：本章 → 大类 → 知识专题 → 小知识点 → 对应公式与原页。保留分叉和归属，小知识点带解释，公式一一对应，不再摊成卡片目录。</p></div><span class="chapter-count">本章 ${all.length} 个概念 · ${detailCount} 个子知识点</span></div><div class="chapter-tabs" role="group" aria-label="选择章节知识图">${modules.map(item => `<button data-chapter-module="${item.id}" aria-pressed="${item.id === selectedModule}" class="${item.id === selectedModule ? 'active' : ''}">${item.id}. ${esc(bank.modules[item.id - 1].name)}</button>`).join('')}</div><section class="chapter-goal"><span>01 章节 · T${module.id} ${esc(bank.modules[module.id - 1].name)}</span><h3>${esc(module.question)}</h3><p>学完应能：${esc(module.outcome)}</p></section><div class="chapter-view-switch" role="group" aria-label="知识树阅读方式"><button data-chapter-mode="tree" aria-pressed="${viewMode === 'tree'}">树状全景 · 分叉与公式同屏</button><button data-chapter-mode="outline" aria-pressed="${viewMode === 'outline'}">详细提纲 · 逐点阅读</button></div><div class="chapter-controls"><label>查找概念或子知识点<input id="chapter-search" type="search" placeholder="如：全概率、条件斜率、协方差" value="${esc(query)}"></label><button class="button secondary small" data-chapter-expand>${expanded ? '收起子知识点，只看概念骨架' : '展开全部子知识点'}</button><label>逐页定位原课件<select id="chapter-page-select"><option value="">本章全部 ${bank.decks[module.id].slide_count} 张原页</option>${Object.entries(bank.sources[module.id]).map(([page, slide]) => `<option value="${page}">第 ${page} 张 · ${esc(slide.title.slice(0, 45))}</option>`).join('')}</select></label></div><p class="chapter-file-label">原课件：${esc(bank.decks[module.id].filename)}。页序含封面；子知识拆分、解释与公式整理为教学辅助，不是官方考纲或逐字摘录。</p>${viewMode === 'tree' ? visualTree(module, candidates, selectedGroup, esc, bank.decks[module.id].filename, bank.modules[module.id - 1].name) : ''}<div class="chapter-hierarchy" ${viewMode === 'outline' ? '' : 'hidden'} aria-label="章节、主题、概念、子知识点的层级树">${module.groups.map(group => {
+        const units = group.nodes.filter(matches);
+        if (!units.length) return '';
+        return `<section class="chapter-topic"><header><span>02 主题分支</span><h3>${esc(group.title)}</h3><p>${esc(group.purpose)}</p></header><div class="chapter-concept-list">${units.map(unit => `<details class="chapter-concept ${unit.id === selectedUnit ? 'selected' : ''}" ${expanded || query ? 'open' : ''}><summary class="chapter-leaf" data-chapter-unit="${unit.id}"><span class="chapter-level">03 概念</span><b>${esc(unit.title)}</b><small>${unit.children.length} 个子知识点：${unit.children.map(child => esc(child.title)).join(' / ')}</small></summary><p class="chapter-parent-plain">${esc(unit.plain)}</p><div class="chapter-child-list">${unit.children.map(child => `<article class="chapter-subknowledge" data-child-id="${child.id}"><div class="chapter-level">04 细分子知识点</div><h4><button class="text-button" data-chapter-child="${child.id}" data-parent-unit="${unit.id}">${esc(child.title)}</button></h4><p><b>05 含义 / 条件：</b>${esc(child.plain)}</p><details class="chapter-rule"><summary>06 查看公式 / 规则与对应原页</summary><div class="formula">${esc(child.formula)}</div><div class="chapter-detail-source">${child.pages.map(page => source(module.id, page)).join('')}</div></details></article>`).join('')}</div><p class="chapter-parent-caution"><b>这一组易混点：</b>${esc(unit.caution)}</p></details>`).join('')}</div></section>`;
+      }).join('')}${!candidates.length ? '<p class="chapter-empty">没有匹配节点；这不表示原课件没有该内容。</p>' : ''}</div><aside class="chapter-detail" aria-live="polite">${activeMarkup(module)}</aside><details class="chapter-cases"><summary>本章应用练习案例（${module.cases.length}个，不混进知识层级）</summary><p>案例用于应用已有知识，不用题号或数字变式冒充知识点分类。</p>${module.cases.map(unit => `<article><h4>${esc(unit.title)}</h4><p>${esc(unit.plain)}</p>${unit.question_ids.map(id => `<button class="button secondary small" data-question="${id}">练习 ${esc(id)}</button>`).join('')}</article>`).join('')}</details><div id="chapter-page-preview"></div><p class="learning-note">本区将92个核心概念细分为187个子知识点，覆盖九章；这不是187个全新独立考点，也不代表每页证明、图形与例题已逐点审完。连线表示知识归属，不表示分类树的“是/否”判断。</p>`;
       host.querySelector('#chapter-search').addEventListener('input', event => {
+        if (event.isComposing) return;
         query = event.target.value;
         const caret = event.target.selectionStart;
         draw();
@@ -104,29 +99,36 @@
         input.focus();
         input.setSelectionRange(caret, caret);
       });
+      host.querySelector('#chapter-search').addEventListener('compositionend', event => event.target.dispatchEvent(new Event('input')));
       host.querySelector('#chapter-page-select').addEventListener('change', event => {
         const page = Number(event.target.value);
         const preview = host.querySelector('#chapter-page-preview');
         if (!page) { preview.innerHTML = ''; return; }
-        const slide = bank.sources[selectedModule][page];
-        const audited = window.READER_AUDIT?.pages.find(item => item.topic === selectedModule && item.page === page);
-        const image = audited?.preview && audited.file_sha256 === bank.decks[selectedModule].sha256 ? `<img src="${esc(audited.preview)}" alt="Topic ${selectedModule} 第${page}张原课件" loading="lazy">` : '';
-        preview.innerHTML = `<section class="chapter-original"><h3>Topic ${selectedModule} · 第 ${page} 张（含封面）</h3>${image}${source(selectedModule, page)}<details><summary>原文抽取（公式可能丢失版式，以原图为准）</summary><pre>${esc(slide.original_text)}</pre></details><p class="learning-note">${page === 1 ? '封面仅用于定位，不硬凑练习。' : audited?.study_route.status === 'direct' ? '此页有直接引用题，但不表示每个子知识点已覆盖。' : '此页目前主要提供关联练习，仍需逐点核查。'}</p></section>`;
+        const slide = bank.sources[module.id][page];
+        const audited = window.READER_AUDIT?.pages.find(item => item.topic === module.id && item.page === page);
+        const image = audited?.preview && audited.file_sha256 === bank.decks[module.id].sha256 ? `<img src="${esc(audited.preview)}" alt="Topic ${module.id} 第${page}张原课件" loading="lazy">` : '';
+        preview.innerHTML = `<section class="chapter-original"><h3>Topic ${module.id} · 第 ${page} 张（含封面）</h3>${image}${source(module.id, page)}<details><summary>原文抽取（公式可能丢失版式，以原图为准）</summary><pre>${esc(slide.original_text)}</pre></details></section>`;
       });
-    };
+    }
     host.onclick = event => {
-      const button = event.target.closest('[data-chapter-module],[data-chapter-unit],[data-chapter-expand]');
+      const button = event.target.closest('[data-chapter-module],[data-chapter-unit],[data-chapter-child],[data-chapter-expand],[data-chapter-mode],[data-chapter-group]');
       if (!button) return;
-      if (button.dataset.chapterModule) { selectedModule = Number(button.dataset.chapterModule); selectedUnit = ''; query = ''; }
-      else if (button.dataset.chapterUnit) selectedUnit = button.dataset.chapterUnit;
-      else expanded = !expanded;
-      draw();
+      if (button.dataset.chapterModule) { selectedModule = Number(button.dataset.chapterModule); selectedUnit = ''; selectedChild = ''; selectedGroup = ''; query = ''; draw(); }
+      else if (button.dataset.chapterMode) { viewMode = button.dataset.chapterMode; draw(); }
+      else if (button.dataset.chapterGroup) { selectedGroup = button.dataset.chapterGroup; selectedUnit = ''; selectedChild = ''; draw(); }
+      else if (button.hasAttribute('data-chapter-expand')) { expanded = !expanded; draw(); }
+      else {
+        selectedUnit = button.dataset.parentUnit || button.dataset.chapterUnit;
+        selectedChild = button.dataset.chapterChild || '';
+        host.querySelector('.chapter-detail').innerHTML = activeMarkup(modules.find(item => item.id === selectedModule));
+        host.querySelectorAll('.chapter-concept').forEach(concept => concept.classList.toggle('selected', concept.querySelector('[data-chapter-unit]').dataset.chapterUnit === selectedUnit));
+      }
     };
     host.onkeydown = event => {
-      const target = event.target.closest('.chapter-decision-svg [data-chapter-unit],.chapter-decision-svg [data-learn-source]');
+      const target = event.target.closest('.chapter-visual-svg [role=button]');
       if (target && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); target.dispatchEvent(new MouseEvent('click', {bubbles: true})); }
     };
     draw();
   }
-  window.ChapterMap = {render, enrich, treeLayout, wrapFormula};
+  window.ChapterMap = {render, enrich};
 })();

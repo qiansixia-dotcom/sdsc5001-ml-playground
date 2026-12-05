@@ -161,7 +161,7 @@
   }
   function renderList() {
     const pool = filteredQuestions();
-    const titles = {practice: ['PICK YOUR OWN PATH', '自由练习', '按模块、难度和状态挑题。练习顺序会交错同型变式，而不是机械连刷。'], wrong: ['A SECOND CHANCE TO UNDERSTAND', '错题补给站', '答错、看过答案或使用提示的题留在这里；独立答对后移出待巩固。'], bookmarks: ['KEEP THE GOOD QUESTIONS', '收藏口袋', '把有启发、值得再想一次的题装进口袋。']};
+    const titles = {practice: ['PICK YOUR OWN PATH', '选择题自由练习', '按模块、难度和状态挑题。练习顺序会交错同型变式，而不是机械连刷。'], wrong: ['A SECOND CHANCE TO UNDERSTAND', '错题补给站', '答错、看过答案或使用提示的题留在这里；独立答对后移出待巩固。'], bookmarks: ['KEEP THE GOOD QUESTIONS', '收藏口袋', '把有启发、值得再想一次的题装进口袋。']};
     const title = titles[view];
     const maxPage = Math.max(0, Math.ceil(pool.length / 12) - 1);
     listPage = Math.min(maxPage, listPage);
@@ -425,18 +425,20 @@
   }
   function navigate(target) {
     main.onclick = null;
-    if (['visual', 'mindmap', 'lab'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
+    window.ExamPractice?.dispose();
+    if (['visual', 'mindmap', 'lab', 'exam'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
       state.session.source = true;
       activeSource = true;
       save();
     }
     view = target;
-    const breadcrumbs = {home: '探索地图', practice: '自由练习', wrong: '错题补给站', bookmarks: '收藏口袋', progress: '我的战绩', quiz: '探索进行中'};
+    const breadcrumbs = {home: '探索地图', practice: '选择题自由练习', exam: '判断、大题与画图', wrong: '错题补给站', bookmarks: '收藏口袋', progress: '我的战绩', quiz: '探索进行中'};
     document.querySelector('#breadcrumb').textContent = {visual: '图解公式 · 做题前看', mindmap: '思维导图 · 知识串联', lab: '公式实验室 · 自由可视化'}[view] || breadcrumbs[view] || '学习空间';
     updateNav();
     if (view === 'home') renderHome();
     else if (view === 'progress') renderProgress();
     else if (view === 'quiz') renderQuiz();
+    else if (view === 'exam') window.ExamPractice.render({main, bank, escapeHtml, storageKey, notify});
     else if (view === 'lab') window.FormulaLab.render({main, heading, escapeHtml});
     else if (view === 'visual' || view === 'mindmap') window.LearningSpace.render(view, {main, bank, heading, escapeHtml, openModal, navigate, practice: module => {
       includeVariants = false;
@@ -522,7 +524,7 @@
       let pool = questions.filter(question => !state.attempts[question.id]?.graded && (state.level === '全部' || question.level === state.level));
       const studiedFamilies = new Set(questions.filter(question => state.attempts[question.id]?.graded).map(reviewKey));
       pool = distinctFamilies(pool.filter(question => !studiedFamilies.has(reviewKey(question))));
-      if (!pool.length) { notify('当前难度已无未练过的题型；不代表全部变式或所有知识点已掌握。可到自由练习开启变式，或复盘错题。'); return; }
+      if (!pool.length) { notify('当前难度已无未练过的题型；不代表全部变式或所有知识点已掌握。可到选择题自由练习开启变式，或复盘错题。'); return; }
       startSession(pool, `${state.level} · 去重题型远征（最多50题）`, 50);
     } else if (action === 'start-filtered') startSession(filteredQuestions(), '自选路线');
     else if (action === 'random-filtered') {
