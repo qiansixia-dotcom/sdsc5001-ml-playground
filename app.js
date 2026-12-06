@@ -449,19 +449,21 @@
     if (examTypes[target]) target = 'exam';
     main.onclick = null;
     window.ExamPractice?.dispose();
-    if (['visual', 'mindmap', 'exam'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
+    window.AssignmentPractice?.dispose();
+    if (['visual', 'mindmap', 'exam', 'assignments'].includes(target) && state.session && state.session.cursor < state.session.ids.length && !state.session.results[state.session.ids[state.session.cursor]]) {
       state.session.source = true;
       activeSource = true;
       save();
     }
     view = target;
-    const breadcrumbs = {home: '探索地图', practice: '选择题自由练习', exam: '判断、大题与画图', wrong: '错题补给站', bookmarks: '收藏口袋', progress: '我的战绩', quiz: '探索进行中'};
+    const breadcrumbs = {home: '探索地图', practice: '选择题自由练习', exam: '判断、大题与画图', assignments: 'Assignment 练习', wrong: '错题补给站', bookmarks: '收藏口袋', progress: '我的战绩', quiz: '探索进行中'};
     document.querySelector('#breadcrumb').textContent = {visual: '图解公式 · 做题前看', mindmap: '思维导图 · 知识串联'}[view] || breadcrumbs[view] || '学习空间';
     updateNav();
     if (view === 'home') renderHome();
     else if (view === 'progress') renderProgress();
     else if (view === 'quiz') renderQuiz();
     else if (view === 'exam') window.ExamPractice.render({main, bank, escapeHtml, storageKey, notify, initialType});
+    else if (view === 'assignments') window.AssignmentPractice.render({main, escapeHtml, storageKey, notify});
     else if (view === 'visual' || view === 'mindmap') window.LearningSpace.render(view, {main, bank, heading, escapeHtml, openModal, navigate, practice: module => {
       includeVariants = false;
       filters = {module: String(module), level: state.level, status: 'all', search: ''};
@@ -638,7 +640,7 @@
       document.getElementById(route)?.scrollIntoView();
       return;
     }
-    navigate(['exam', 'exam-boolean', 'exam-written', 'exam-drawing'].includes(route) ? route : 'home');
+    navigate(['exam', 'exam-boolean', 'exam-written', 'exam-drawing', 'assignments'].includes(route) ? route : 'home');
   }
   window.addEventListener('hashchange', openPracticeLink);
   openPracticeLink();

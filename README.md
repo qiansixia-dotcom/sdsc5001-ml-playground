@@ -1,5 +1,15 @@
 # SDSC5001 Machine Learning Playground
 
+## Assignment 练习专区（2026年12月6日）
+
+侧栏新增独立的 **Assignment 练习**，也可用 `index.html#assignments` 直达。三次原题按 6 / 10 / 5 道主问题组织，共21题；每题保留原小问、中文题意整理、提示、逐问讲解与自评。支持本地草稿、数值核对、触摸草绘、搜索、状态筛选、JSON备份导入导出，与原题库成绩及XP隔离。解释、代码和图形不自动评分，实验题不在浏览器执行Python。
+
+已找回三份原题DOCX及此前的历史解答PDF，文件随本地版本完整封装，复制后逐一核验SHA256。**用户所列同名 `Assignment 1 Solutions.pdf`、`Assignment 2 Solutions.pdf`、`Assignment 3 Solutions.pdf` 当前未在本机找到，也未收到可读取附件，因此未声称已导入这些指定文件。** 历史解答不可冒称官方标准答案。第三次历史PDF只有4题，漏原题Q4最大间隔图，其Q4对应原题Q5；专区保留原题全部5题，并明确版本差异。
+
+`assignments/manifest.json` 记录文件来源名称、校验值和提取的原题文本，不含作者绝对路径；原图、复杂公式和格式以DOCX为准。`build_assignment_sources.py --help` 可查看可复现的本地打包方式。经用户明确要求，本次将作业专区、三份原题与三份历史解答一起发布到GitHub；不包含个人作答进度、浏览器记录或凭证。课程材料和历史解答仅作学习参考，公开发布不代表取得第三方材料的再分发或商业授权。
+
+验证：`node test_assignments.cjs`；浏览器验证：`PLAYWRIGHT_MODULE=/path/to/playwright-core node test_assignments_browser.cjs`，可通过 `CHROME_PATH` 指定Chrome。所有测试使用独立浏览器上下文，不写入真实学习记录。
+
 ## 朋友版同步（2026年12月6日）
 
 已同步当前原版的36道方法对比题、逐题专项练习流程、简单代入题去重和正则化地图修复。使用独立的朋友版存储标识；首次使用的新浏览器从零开始，不包含制作者的答题历史、错题、收藏、经验值或草稿。更新保留朋友自己的已有记录，不自动清空。课件、译文和原页预览均使用包内相对路径。
